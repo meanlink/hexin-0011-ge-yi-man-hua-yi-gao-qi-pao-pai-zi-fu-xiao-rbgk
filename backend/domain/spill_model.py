@@ -12,12 +12,18 @@ from domain.signals import extract
 
 MODEL_SPEC = "spill-v1/poly2/scale/logistic-c1/seed241"
 ATTENTION_THRESHOLD = 0.55
+MIN_SAMPLES_PER_OUTCOME = 5
 
 
-def score(samples, items):
+def fit(samples):
+    """Fit one model on the calibration corpus and return its signed pipeline.
+
+    The signature covers the model setting plus every sample's stable code,
+    feature vector and label, so the same corpus reproduces the same model.
+    """
     labels = [int(sample["observed_spill"]) for sample in samples]
     counts = Counter(labels)
-    if min(counts[0], counts[1]) < 5:
+    if min(counts[0], counts[1]) < MIN_SAMPLES_PER_OUTCOME:
         raise DomainError(409, "calibration requires five strips per measured outcome")
 
     training = [extract(sample) for sample in samples]
@@ -32,8 +38,17 @@ def score(samples, items):
         LogisticRegression(C=1, random_state=241, max_iter=500),
     )
     pipeline.fit(training, labels)
+    return signature, pipeline
+
+
+def predict(pipeline, items):
     probabilities = pipeline.predict_proba([extract(item) for item in items])[:, 1]
-    return signature, [
+    return [
         (float(probability), "inspect_first" if probability >= ATTENTION_THRESHOLD else "standard")
         for probability in probabilities
     ]
+
+
+def score(samples, items):
+    signature, pipeline = fit(samples)
+    return signature, predict(pipeline, items)

@@ -71,3 +71,19 @@ class CalibrationInput(GeometryInput, SettingInput):
     code: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,44}$")
     observed_spill: bool
     origin: str = Field(min_length=3, max_length=120)
+
+
+class SizeGroupInput(Contract):
+    balloon_ids: list[int] = Field(min_length=2, max_length=200)
+    min_point_size: float = Field(ge=6, le=36)
+
+    @model_validator(mode="after")
+    def ensure_unique(self):
+        if len(set(self.balloon_ids)) != len(self.balloon_ids):
+            raise ValueError("each balloon may appear only once in the group")
+        return self
+
+
+class SizeAdoptionInput(Contract):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    reference: str = Field(min_length=8, max_length=80)

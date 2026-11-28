@@ -3,6 +3,7 @@ from core.errors import DomainError
 
 from domain.balloons import find
 from domain.editions import draft, supersede_page
+from domain.size_suggestions import supersede_for_copy
 
 
 def revisions(conn, edition_id, balloon_id):
@@ -31,4 +32,5 @@ def append(conn, edition_id, balloon_id, changes, username):
         {**changes, "balloon_id": balloon_id, "copy_no": current + 1, "username": username},
     ).fetchone()
     supersede_page(conn, edition_id, slot["page_no"], "copy revision changed")
+    supersede_for_copy(conn, balloon_id)
     return result
